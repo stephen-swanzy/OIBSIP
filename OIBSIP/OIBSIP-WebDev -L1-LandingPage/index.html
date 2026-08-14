@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<!-- 
+  TASK 1 · LANDING PAGE
+  Tech Stack: HTML5 + CSS3 only (no JavaScript needed for this task)
+  Everything (structure + styling) lives in ONE file for simplicity.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- This meta tag is what makes the page behave correctly on phones -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SwanzyCode - Coffee for Coders</title>
+
+  <style>
+    /* ============================================
+       1. RESET & BASE STYLES
+       Browsers add default margins/padding that differ
+       from browser to browser. We reset them to zero
+       so we have full control.
+    ============================================ */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box; 
+      /* box-sizing: border-box means padding/border are 
+         INCLUDED in an element's width, instead of adding 
+         to it. This prevents the "overlap" problem the 
+         checklist warns about. */
+    }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif; /* body font */
+      line-height: 1.6;
+      color: #2b2b2b;
+    }
+
+    /* ============================================
+       2. COLOUR PALETTE (defined once, used everywhere)
+       Keeping colours as a small fixed set = "consistent
+       colour palette" requirement.
+    ============================================ */
+    :root {
+      --brand-dark: #3b2415;   /* dark coffee brown */
+      --brand-primary: #a9713a; /* warm coffee brown */
+      --brand-accent: #f4a340;  /* orange CTA accent */
+      --brand-light: #fdf6ec;   /* cream background */
+    }
+
+    /* ============================================
+       3. NAVIGATION BAR
+       "Fixed or sticky" = stays visible while scrolling.
+       position: sticky + top: 0 does this.
+    ============================================ */
+    .navbar {
+      position: sticky;
+      top: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 2rem;
+      background-color: var(--brand-dark);
+      z-index: 100; /* keeps navbar above other content when scrolling */
+    }
+
+    .navbar .logo {
+      color: var(--brand-light);
+      font-size: 1.5rem;
+      font-weight: bold;
+    }
+
+    .navbar ul {
+      display: flex;
+      list-style: none; /* removes bullet points */
+      gap: 2rem; /* space between nav links */
+    }
+
+    .navbar ul li a {
+      color: var(--brand-light);
+      text-decoration: none;
+      font-size: 1rem;
+    }
+
+    .navbar ul li a:hover {
+      color: var(--brand-accent); /* small hover feedback */
+    }
+
+    /* ============================================
+       4. HERO SECTION
+       Headline + subheadline + CTA button, as required.
+    ============================================ */
+    .hero {
+      background-color: var(--brand-light);
+      text-align: center;
+      padding: 5rem 2rem;
+    }
+
+    .hero h1 {
+      font-size: 2.8rem; /* larger font size = heading */
+      color: var(--brand-dark);
+      margin-bottom: 1rem;
+    }
+
+    .hero p {
+      font-size: 1.1rem; /* smaller font size = body text */
+      color: #555;
+      max-width: 500px;
+      margin: 0 auto 2rem auto; /* centers the paragraph block */
+    }
+
+    .cta-button {
+      display: inline-block;
+      background-color: var(--brand-accent);
+      color: var(--brand-dark);
+      padding: 0.9rem 2rem;
+      border-radius: 30px;
+      text-decoration: none;
+      font-weight: bold;
+      transition: transform 0.2s ease;
+    }
+
+    .cta-button:hover {
+      transform: scale(1.05); /* subtle grow effect on hover */
+    }
+
+    /* ============================================
+       5. CONTENT SECTIONS (Features + Testimonials)
+       Checklist needs at least 2 distinct sections.
+    ============================================ */
+    .section {
+      padding: 4rem 2rem;
+    }
+
+    .section-title {
+      text-align: center;
+      font-size: 2rem;
+      color: var(--brand-dark);
+      margin-bottom: 2.5rem;
+    }
+    /* Features section uses CSS Grid to lay out cards responsively */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr); /* 3 equal columns on desktop */
+      gap: 2rem;
+    }
+
+    .feature-card {
+      background-color: var(--brand-light);
+      padding: 2rem;
+      border-radius: 10px;
+      text-align: center;
+    }
+
+    .feature-card h3 {
+      color: var(--brand-primary);
+      margin-bottom: 0.5rem;
+    }
+
+    /* Testimonials section */
+    .testimonials {
+      background-color: #fbeee0;
+    }
+
+    .testimonial-card {
+      max-width: 600px;
+      margin: 0 auto 1.5rem auto;
+      padding: 1.5rem;
+      background: white;
+      border-left: 4px solid var(--brand-accent);
+      border-radius: 6px;
+    }
+
+    .testimonial-card p {
+      font-style: italic;
+      color: #444;
+    }
+
+    .testimonial-card span {
+      display: block;
+      margin-top: 0.8rem;
+      font-weight: bold;
+      color: var(--brand-primary);
+    }
+
+    /* ============================================
+       6. FOOTER
+       Placeholder contact/social links, as required.
+    ============================================ */
+    footer {
+      background-color: var(--brand-dark);
+      color: var(--brand-light);
+      text-align: center;
+      padding: 2rem;
+    }
+
+    footer .social-links {
+      margin-top: 1rem;
+      display: flex;
+      justify-content: center;
+      gap: 1.5rem;
+    }
+
+    footer .social-links a {
+      color: var(--brand-light);
+      text-decoration: none;
+    }
+
+    /* ============================================
+       7. RESPONSIVENESS
+       This is the part that satisfies "must not break
+       at mobile screen widths." A media query applies
+       different rules below a certain screen width.
+    ============================================ */
+    @media (max-width: 768px) {
+      .navbar {
+        flex-direction: column; /* stack logo + links vertically */
+        gap: 1rem;
+      }
+
+      .navbar ul {
+        gap: 1rem;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .hero h1 {
+        font-size: 2rem; /* smaller heading on small screens */
+      }
+
+      .features-grid {
+        grid-template-columns: 1fr; /* stack cards in a single column */
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ===== NAVIGATION BAR (3+ links required) ===== -->
+  <nav class="navbar">
+    <div class="logo">SwanzyCode ☕</div>
+    <ul>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#testimonials">Testimonials</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+  </nav>
+
+  <!-- ===== HERO SECTION ===== -->
+  <section class="hero">
+    <h1>Fuel Your Code with SwanzyCode</h1>
+    <p>Small-batch, high-caffeine coffee blends made for late-night debugging sessions and early morning stand-ups.</p>
+    <a href="#features" class="cta-button">Explore Blends</a>
+  </section>
+
+  <!-- ===== CONTENT SECTION 1: FEATURES ===== -->
+  <section class="section" id="features">
+    <h2 class="section-title">Why Developers Choose swanzycode</h2>
+    <div class="features-grid">
+      <div class="feature-card">
+        <h3>☕ Extra Bold Roast</h3>
+        <p>Double the caffeine kick to survive that 2 AM production bug.</p>
+      </div>
+      <div class="feature-card">
+        <h3>🚚 Fast Shipping</h3>
+        <p>Delivered before your daily standup, guaranteed.</p>
+      </div>
+      <div class="feature-card">
+        <h3>♻️ Eco Packaging</h3>
+        <p>Compostable bags because clean code deserves a clean planet.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== CONTENT SECTION 2: TESTIMONIALS ===== -->
+  <section class="section testimonials" id="testimonials">
+    <h2 class="section-title">What Developers Are Saying</h2>
+    <div class="testimonial-card">
+      <p>"swanzycode got me through my final year project. 10/10 would debug again."</p>
+      <span>- fredrick sansah-A Very Tired Student</span>
+    </div>
+    <div class="testimonial-card">
+      <p>"The only coffee that understands my commit history."</p>
+      <span>- stepehen swanzy-A Backend Developer</span>
+    </div>
+  </section>
+  <!-- ===== FOOTER (placeholder contact/social links) ===== -->
+  <footer id="contact">
+    <p>&copy; 2026 SwanzyCode. All rights reserved.</p>
+    <div class="social-links">
+      <a href="#">Twitter</a>
+      <a href="#">Instagram</a>
+      <a href="#">Email</a>
+    </div>
+  </footer>
+
+</body>
+</html>

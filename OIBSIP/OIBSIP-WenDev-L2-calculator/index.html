@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  LEVEL 2 · TASK 1 · CALCULATOR
+  ============================================================
+  Author: Stephen Swanzy
+  Track: Web Development & Designing (Level 2 — bonus, beyond
+  the required Level 1)
+  Tech Stack: HTML5 + CSS3 + JavaScript (Vanilla)
+
+  HOW THE LOGIC WORKS (read this before the code):
+  Instead of trying to calculate the answer after every single
+  button press, we do something simpler and more reliable:
+  we build up a text expression as a STRING (like "5+3*2"),
+  showing it live on the display. Only when the user presses
+  "=" do we actually evaluate that string into a number.
+
+  This avoids writing manual logic for operator precedence
+  (making sure × happens before +, etc.) — JavaScript's Function
+  constructor (a safer alternative to eval()) does that
+  calculation for us once we're ready.
+  ============================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculator | Stephen Swanzy</title>
+
+  <style>
+    /* ============================================================
+       1. RESET
+    ============================================================ */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    /* ============================================================
+       2. DESIGN TOKENS
+    ============================================================ */
+    :root {
+      --dark: #14161d;
+      --primary: #3a86ff;
+      --primary-2: #8338ec;
+      --operator: #ffb703;      /* gold — used for +, -, x, / buttons */
+      --operator-hover: #fca311;
+      --danger: #e63946;        /* used for Clear button */
+      --danger-hover: #d62839;
+      --panel-bg: #1f2230;      /* dark calculator body */
+      --key-bg: #2a2e3f;        /* number key background */
+      --key-hover: #363b52;
+      --shadow: 0 20px 45px rgba(20, 22, 29, 0.35);
+    }
+
+    body {
+      font-family: 'Poppins', 'Segoe UI', Arial, sans-serif;
+      background: radial-gradient(circle at top, #2b2f45 0%, #14161d 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    /* ============================================================
+       3. CALCULATOR BODY
+    ============================================================ */
+    .calculator {
+      background: var(--panel-bg);
+      border-radius: 20px;
+      padding: 1.6rem;
+      width: 100%;
+      max-width: 340px;
+      box-shadow: var(--shadow);
+    }
+
+    /* ============================================================
+       4. DISPLAY SCREEN
+       Two lines: a small top line shows the running expression,
+       a large bottom line shows the current number being typed
+       or the final result.
+    ============================================================ */
+    .display {
+      background-color: #0e0f16;
+      border-radius: 14px;
+      padding: 1.2rem 1rem;
+      margin-bottom: 1.2rem;
+      text-align: right;
+      overflow-x: auto; /* long expressions scroll instead of wrapping oddly */
+    }
+
+    .display .expression {
+      color: #7d8299;
+      font-size: 0.95rem;
+      min-height: 1.2rem;
+      white-space: nowrap;
+    }
+
+    .display .current {
+      color: white;
+      font-size: 2.2rem;
+      font-weight: 600;
+      min-height: 2.6rem;
+      white-space: nowrap;
+    }
+
+    /* ============================================================
+       5. BUTTON GRID
+       CSS Grid, as required by the checklist, laid out in a
+       classic 4-column calculator arrangement.
+    ============================================================ */
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.7rem;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      font-size: 1.15rem;
+      font-weight: 600;
+      padding: 1rem 0;
+      cursor: pointer;
+      color: white;
+      background-color: var(--key-bg);
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    button:hover {
+      background-color: var(--key-hover);
+    }
+
+    button:active {
+      transform: scale(0.95); /* small "press" feedback */
+    }
+
+    /* Operator buttons (+, -, ×, ÷) get the gold accent colour
+       so they stand out visually from plain number keys. */
+    .btn-operator {
+      background-color: var(--operator);
+      color: var(--dark);
+    }
+
+    .btn-operator:hover {
+      background-color: var(--operator-hover);
+    }
+
+    /* Equals button spans a bit differently — a strong primary
+       gradient to mark it as the main action. */
+    .btn-equals {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      grid-row: span 2; /* makes it taller, spanning two button rows */
+    }
+
+    /* Clear button uses red/danger colour since it's a
+       destructive action (wipes everything). */
+    .btn-clear {
+      background-color: var(--danger);
+    }
+
+    .btn-clear:hover {
+      background-color: var(--danger-hover);
+    }
+
+    /* Zero button spans two columns, matching the classic
+       calculator layout convention. */
+    .btn-zero {
+      grid-column: span 2;
+    }
+
+    /* ============================================================
+       6. RESPONSIVENESS
+       Below 400px width, shrink padding/fonts slightly so the
+       calculator still fits comfortably on small phone screens.
+    ============================================================ */
+    @media (max-width: 400px) {
+      .calculator {
+        padding: 1.1rem;
+      }
+
+      button {
+        font-size: 1rem;
+        padding: 0.8rem 0;
+      }
+
+      .display .current {
+        font-size: 1.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="calculator">
+
+    <!-- ===== DISPLAY SCREEN ===== -->
+    <div class="display">
+      <div class="expression" id="expressionLine"></div>
+      <div class="current" id="currentLine">0</div>
+    </div>
+
+    <!-- ===== BUTTON GRID ===== -->
+    <div class="keys">
+      <button class="btn-clear" data-action="clear">C</button>
+      <button data-action="backspace">⌫</button>
+      <button class="btn-operator" data-action="operator" data-value="%">%</button>
+      <button class="btn-operator" data-action="operator" data-value="/">÷</button>
+
+      <button data-action="number" data-value="7">7</button>
+      <button data-action="number" data-value="8">8</button>
+      <button data-action="number" data-value="9">9</button>
+      <button class="btn-operator" data-action="operator" data-value="*">×</button>
+
+      <button data-action="number" data-value="4">4</button>
+      <button data-action="number" data-value="5">5</button>
+      <button data-action="number" data-value="6">6</button>
+      <button class="btn-operator" data-action="operator" data-value="-">−</button>
+
+      <button data-action="number" data-value="1">1</button>
+      <button data-action="number" data-value="2">2</button>
+      <button data-action="number" data-value="3">3</button>
+      <button class="btn-operator" data-action="operator" data-value="+">+</button>
+
+      <button class="btn-zero" data-action="number" data-value="0">0</button>
+      <button data-action="decimal">.</button>
+      <button class="btn-equals" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    const expressionLine = document.getElementById('expressionLine');
+    const currentLine = document.getElementById('currentLine');
+    const keys = document.querySelector('.keys');
+
+    let expression = '';
+    let justEvaluated = false;
+
+    function updateDisplay() {
+      expressionLine.textContent = expression;
+      currentLine.textContent = expression === '' ? '0' : expression;
+    }
+
+    function handleNumber(value) {
+      if (justEvaluated) {
+        expression = '';
+        justEvaluated = false;
+      }
+      expression += value;
+      updateDisplay();
+    }
+
+    function handleOperator(value) {
+      if (expression === '') return;
+
+      justEvaluated = false;
+      const lastChar = expression.slice(-1);
+
+      if ('+-*/%'.includes(lastChar)) {
+        expression = expression.slice(0, -1) + value;
+      } else {
+        expression += value;
+      }
+
+      updateDisplay();
+    }
+
+    function handleDecimal() {
+      const parts = expression.split(/[+\-*/%]/);
+      const currentChunk = parts[parts.length - 1];
+
+      if (currentChunk.includes('.')) return;
+
+      expression += currentChunk === '' ? '0.' : '.';
+      updateDisplay();
+    }
+
+    function handleClear() {
+      expression = '';
+      justEvaluated = false;
+      updateDisplay();
+    }
+
+    function handleBackspace() {
+      expression = expression.slice(0, -1);
+      updateDisplay();
+    }
+
+    function handleEquals() {
+      if (expression === '') return;
+
+      try {
+        const result = Function('"use strict"; return (' + expression + ')')();
+
+        if (!isFinite(result)) {
+          expressionLine.textContent = expression + ' =';
+          currentLine.textContent = 'Error: Cannot divide by zero';
+          expression = '';
+          justEvaluated = true;
+          return;
+        }
+
+        expressionLine.textContent = expression + ' =';
+        currentLine.textContent = result;
+        expression = String(result);
+        justEvaluated = true;
+      } catch (error) {
+        expressionLine.textContent = expression + ' =';
+        currentLine.textContent = 'Error';
+        expression = '';
+        justEvaluated = true;
+      }
+    }
+
+    keys.addEventListener('click', function (e) {
+      const button = e.target.closest('button');
+      if (!button) return;
+
+      const action = button.dataset.action;
+      const value = button.dataset.value || '';
+
+      switch (action) {
+        case 'number':
+          handleNumber(value);
+          break;
+        case 'operator':
+          handleOperator(value);
+          break;
+        case 'decimal':
+          handleDecimal();
+          break;
+        case 'clear':
+          handleClear();
+          break;
+        case 'backspace':
+          handleBackspace();
+          break;
+        case 'equals':
+          handleEquals();
+          break;
+      }
+    });
+
+    updateDisplay();
+  </script>
+</body>
+</html>

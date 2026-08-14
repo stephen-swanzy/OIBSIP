@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  TASK 3 · TEMPERATURE CONVERTER WEBSITE
+  ============================================================
+  Author: Stephen Swanzy
+  Track: Web Development & Designing (Level 1)
+  Tech Stack: HTML5 + CSS3 + JavaScript (Vanilla — no libraries)
+  Everything (structure + styling + logic) lives in ONE file,
+  matching the same simple, single-file approach used for Task 1.
+
+  HOW THE LOGIC WORKS (big picture before you read the code):
+  1. Read whatever the user typed.
+  2. Check it's actually a valid number — if not, show an error.
+  3. Convert it to Celsius first, no matter what unit it started
+     in (Celsius is used as a "hub" so we only need to handle
+     3 incoming cases instead of writing all 6 possible direct
+     conversions).
+  4. Check the Celsius value isn't below absolute zero (-273.15°C)
+     — anything colder is physically impossible.
+  5. From that Celsius value, calculate Fahrenheit and Kelvin too,
+     and display all three.
+  ============================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Temperature Converter | Stephen Swanzy</title>
+
+  <style>
+    /* ============================================================
+       1. RESET
+    ============================================================ */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box; /* padding/border counted inside width */
+    }
+
+    /* ============================================================
+       2. DESIGN TOKENS
+       One small set of reusable values so colours/spacing stay
+       consistent across every element on the page.
+    ============================================================ */
+    :root {
+      --dark: #14161d;
+
+      /* Instead of one flat blue, we use a gradient pair for the
+         primary brand colour — makes buttons/accents look more
+         "designed" than a flat fill. */
+      --primary: #3a86ff;
+      --primary-2: #8338ec;       /* violet — pairs with blue for gradients */
+      --primary-dark: #2b6fd6;
+
+      --danger: #e63946;
+      --danger-bg: #fdecee;
+
+      /* Temperature-themed accent colours: warm = hot end of the
+         scale, cool = cold end. Used on result rows so the page
+         visually "feels" like heat. */
+      --warm: #fb5607;    /* hot orange-red */
+      --cool: #219ebc;    /* cool blue */
+      --neutral: #ffb703; /* warm gold, used for Kelvin/neutral accents */
+
+      --light-bg: #eef2f7;
+      --card-bg: #ffffff;
+      --text-muted: #5b5f6b;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(20, 22, 29, 0.10);
+    }
+
+    body {
+      font-family: 'Poppins', 'Segoe UI', Arial, sans-serif;
+      /* A soft multi-colour gradient background (blue → violet →
+         warm gold) instead of a plain grey — vibrant, professional
+         tone right away. */
+      background: radial-gradient(circle at top left, #eaf1ff 0%, #f3ecff 45%, var(--light-bg) 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    /* ============================================================
+       3. THE CARD
+    ============================================================ */
+    .converter-card {
+      background: var(--card-bg);
+      padding: 2.6rem;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      width: 100%;
+      max-width: 440px;
+      text-align: center;
+      position: relative;
+      overflow: hidden; /* keeps the top bar below inside the rounded corners */
+    }
+
+    /* A thin gradient bar across the top of the card — small detail
+       that makes it look "branded" instead of a plain white box. */
+    .converter-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: linear-gradient(90deg, var(--cool), var(--primary), var(--primary-2), var(--warm));
+    }
+    .converter-card h1 {
+      font-size: 1.6rem;
+      color: var(--dark);
+      margin-bottom: 0.3rem;
+    }
+
+    .converter-card .subtitle {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 1.8rem;
+    }
+
+    /* ============================================================
+       4. FORM FIELDS
+    ============================================================ */
+    label {
+      display: block;
+      text-align: left;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--dark);
+      margin-bottom: 0.35rem;
+      margin-top: 1.2rem;
+    }
+
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 0.75rem 0.9rem;
+      border: 1.5px solid #dde1e8;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: inherit;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    /* Focus state: clear visual feedback when a field is active,
+       instead of relying on the browser's faint default outline. */
+    input[type="number"]:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(58, 134, 255, 0.15);
+    }
+
+    /* Gradient button instead of a flat colour — blue fading into
+       violet gives the primary action visual energy without being
+       loud or unprofessional. */
+    button {
+      width: 100%;
+      margin-top: 1.8rem;
+      padding: 0.85rem;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(131, 56, 236, 0.25);
+      transition: filter 0.2s ease, transform 0.1s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover {
+      filter: brightness(1.08); /* slightly brighten gradient on hover */
+      box-shadow: 0 8px 20px rgba(131, 56, 236, 0.32);
+    }
+
+    /* Tiny "press" effect on click, for tactile feedback. */
+    button:active {
+      transform: scale(0.98);
+    }
+
+    /* ============================================================
+       5. RESULT BOX
+       Hidden by default (display: none). JavaScript switches this
+       to "block" only after a successful conversion.
+    ============================================================ */
+    #resultBox {
+      margin-top: 1.6rem;
+      padding: 1.1rem 1.2rem;
+      border-radius: 10px;
+      background-color: #f8faff;
+      border: 1px solid #e3e8f5;
+      display: none;
+      text-align: left;
+    }
+
+    /* Each result row gets its own coloured left border (cool blue
+       for Celsius, warm orange for Fahrenheit, gold for Kelvin) —
+       makes three lines of plain text instantly distinguishable. */
+    #resultBox p {
+      margin: 0.5rem 0;
+      padding: 0.5rem 0.8rem;
+      color: var(--dark);
+      font-size: 0.98rem;
+      background-color: white;
+      border-radius: 6px;
+      border-left: 4px solid transparent;
+    }
+
+    #resultC { border-left-color: var(--cool); }
+    #resultF { border-left-color: var(--warm); }
+    #resultK { border-left-color: var(--neutral); }
+
+    #resultC strong { color: var(--cool); }
+    #resultF strong { color: var(--warm); }
+    #resultK strong { color: #b8860b; } /* darker gold for readability on white */
+
+    /* ============================================================
+       6. ERROR BOX
+       Hidden by default. Shown only when validation fails
+       (non-numeric input, or below absolute zero).
+    ============================================================ */
+    #errorBox {
+      margin-top: 1.2rem;
+      padding: 0.9rem 1rem;
+      border-radius: 8px;
+      background-color: var(--danger-bg);
+      border: 1px solid #f7c6cb;
+      color: var(--danger);
+      display: none;
+      font-size: 0.9rem;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="converter-card">
+    <h1>🌡️ Temperature Converter</h1>
+    <p class="subtitle">Convert between Celsius, Fahrenheit, and Kelvin instantly.</p>
+    <!-- Numeric input for the value to convert -->
+    <label for="tempValue">Enter Temperature</label>
+    <input type="number" id="tempValue" placeholder="e.g. 25" step="any">
+
+    <!-- Dropdown: which unit is the entered number CURRENTLY in? -->
+    <label for="fromUnit">From Unit</label>
+    <select id="fromUnit">
+      <option value="C">Celsius (°C)</option>
+      <option value="F">Fahrenheit (°F)</option>
+      <option value="K">Kelvin (K)</option>
+    </select>
+
+    <button id="convertBtn">Convert</button>
+
+    <!-- Error message appears here if input is invalid -->
+    <div id="errorBox"></div>
+
+    <!-- Converted results appear here after a successful conversion -->
+    <div id="resultBox">
+      <p id="resultC"></p>
+      <p id="resultF"></p>
+      <p id="resultK"></p>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       STEP 1 — CACHE ELEMENT REFERENCES
+       Grabbing every element we need once, at the top, is more
+       efficient and readable than calling document.getElementById()
+       repeatedly inside the click handler below.
+    ============================================================ */
+    const tempInput      = document.getElementById('tempValue');
+    const fromUnitSelect = document.getElementById('fromUnit');
+    const convertBtn     = document.getElementById('convertBtn');
+    const resultBox      = document.getElementById('resultBox');
+    const errorBox       = document.getElementById('errorBox');
+    const resultC        = document.getElementById('resultC');
+    const resultF        = document.getElementById('resultF');
+    const resultK        = document.getElementById('resultK');
+
+    /* ============================================================
+       STEP 2 — HELPER FUNCTIONS
+       Breaking the logic into small, named functions makes the
+       main click handler easier to read top-to-bottom, and makes
+       each piece individually testable/reusable.
+    ============================================================ */
+
+    // Shows an error message and hides any previous result.
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.style.display = 'block';
+      resultBox.style.display = 'none';
+    }
+
+    // Hides both boxes — called at the start of every click, so
+    // old messages don't linger on screen from a previous attempt.
+    function clearMessages() {
+      errorBox.style.display = 'none';
+      resultBox.style.display = 'none';
+    }
+
+    // Converts any starting unit into Celsius.
+    // Using Celsius as a "hub" unit means we only need to handle
+    // 3 incoming cases here, instead of writing all 6 possible
+    // direct conversions (C→F, C→K, F→C, F→K, K→C, K→F).
+    function toCelsius(value, unit) {
+      if (unit === 'C') return value;
+      if (unit === 'F') return (value - 32) * (5 / 9);
+      if (unit === 'K') return value - 273.15;
+    }
+
+    /* ============================================================
+       STEP 3 — MAIN CONVERT LOGIC
+       This function runs every time the Convert button is clicked
+       (or Enter is pressed inside the input field).
+    ============================================================ */
+    function handleConvert() {
+      clearMessages();
+
+      const rawValue = tempInput.value;
+      const value = parseFloat(rawValue);      // turns text into a decimal number
+      const fromUnit = fromUnitSelect.value;   // "C", "F", or "K"
+
+      /* --- VALIDATION 1: is the input empty or non-numeric? ---
+         parseFloat() returns NaN ("Not a Number") if it can't make
+         sense of the text — e.g. "abc" or an empty string. */
+      if (rawValue.trim() === '' || isNaN(value)) {
+        showError('⚠️ Please enter a valid numeric temperature.');
+        return; // stop here, don't attempt to convert
+      }
+
+      // Convert the entered value into Celsius first
+      const celsius = toCelsius(value, fromUnit); 
+
+
+      /* --- VALIDATION 2: absolute zero check ---
+         Nothing in the universe can be colder than -273.15°C, so
+         anything below that is physically impossible and should be
+         rejected with a clear message rather than silently showing
+         a nonsense result. */
+      if (celsius < -273.15) {
+        showError('⚠️ That temperature is below absolute zero (-273.15°C) — not physically possible.');
+        return;
+      }
+
+      // From Celsius, calculate the other two units
+      const fahrenheit = (celsius * 9 / 5) + 32;
+      const kelvin = celsius + 273.15;
+
+      // Display all three results, rounded to 2 decimal places so
+      // the numbers look clean instead of long floating-point
+      // decimals like 24.999999999999996.
+      // Small themed emoji per unit (❄️ cool, 🔥 warm, ⚛️ scientific/
+      // Kelvin) purely for visual polish — doesn't affect the logic.
+      resultC.innerHTML = `❄️ Celsius: <strong>${celsius.toFixed(2)} °C</strong>`;
+      resultF.innerHTML = `🔥 Fahrenheit: <strong>${fahrenheit.toFixed(2)} °F</strong>`;
+      resultK.innerHTML = `⚛️ Kelvin: <strong>${kelvin.toFixed(2)} K</strong>`;
+
+      resultBox.style.display = 'block';
+    }
+
+    /* ============================================================
+       STEP 4 — WIRE UP THE EVENTS
+    ============================================================ */
+    convertBtn.addEventListener('click', handleConvert);
+
+    // Bonus UX touch: also allow pressing "Enter" inside the input
+    // field to trigger a conversion, instead of forcing the user
+    // to click the button every time.
+    tempInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        handleConvert();
+      }
+    });
+  </script>
+
+</body>
+</html>

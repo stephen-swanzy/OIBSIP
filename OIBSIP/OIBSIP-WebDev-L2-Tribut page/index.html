@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  LEVEL 2 · TASK 2 · TRIBUTE PAGE
+  ============================================================
+  Author: Stephen Swanzy
+  Track: Web Development & Designing (Level 2 OIBSIP)
+  Tech Stack: HTML5 + CSS3 (JavaScript optional — not used here,
+  this task is purely about layout, typography, and content
+  presentation)
+
+  SUBJECT: Grace Hopper — a pioneering computer scientist,
+  chosen because her work laid groundwork for modern programming
+  (compilers, COBOL), which feels fitting for an IT student's
+  portfolio.
+
+  DESIGN NOTE ON TYPOGRAPHY:
+  The checklist asks for "at least 2 font styles" — here we use
+  a serif font (Georgia) for headings to give a more historical,
+  editorial feel appropriate for a tribute/biography, and a
+  clean sans-serif (Segoe UI) for body text, which stays easy
+  to read in long paragraphs.
+  ============================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grace Hopper | A Tribute</title>
+
+  <style>
+    /* ============================================================
+       1. RESET
+    ============================================================ */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    /* ============================================================
+       2. DESIGN TOKENS
+       Two distinct background colours are required by the
+       checklist — we use a deep navy for the hero/header and a
+       warm cream for the body sections, which also nods to
+       Hopper's naval career (she was a U.S. Navy Rear Admiral).
+    ============================================================ */
+    :root {
+      --navy: #0b1d33;        /* deep navy — hero + quote sections */
+      --navy-light: #16304d;
+      --cream: #fdf8ee;       /* warm cream — biography/timeline background */
+      --gold: #d4a24c;        /* accent colour, ties to naval/military medals */
+      --text-dark: #2b2b2b;
+      --text-muted: #6b6f7a;
+      --shadow: 0 10px 30px rgba(11, 29, 51, 0.12);
+    }
+
+    body {
+      /* Sans-serif for body copy — easier to read across long
+         paragraphs of biography text. */
+      font-family: 'Segoe UI', Arial, sans-serif;
+      color: var(--text-dark);
+      background-color: var(--cream);
+      line-height: 1.7;
+    }
+
+    /* Serif font reserved specifically for headings — gives a
+       more formal, editorial/historical feel appropriate for a
+       tribute page, and satisfies the "2 font styles" requirement. */
+    h1, h2, h3 {
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+
+    /* ============================================================
+       3. HERO / HEADER SECTION
+       Background colour #1 (navy). Contains the page title,
+       tagline, and the prominent image.
+    ============================================================ */
+    .hero {
+      background: linear-gradient(160deg, var(--navy) 0%, var(--navy-light) 100%);
+      color: white;
+      text-align: center;
+      padding: 4rem 2rem 3rem 2rem;
+    }
+
+    .hero h1 {
+      font-size: 2.6rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .hero .tagline {
+      font-size: 1.1rem;
+      color: #cdd6e3;
+      font-style: italic;
+      margin-bottom: 2rem;
+    }
+
+    /* Prominent image placeholder — a circular frame with a
+       gold border, evoking a commemorative portrait/medallion.
+       Swap the background-image URL for a real royalty-free
+       photo (e.g. from Wikimedia Commons) before submitting. */
+    .portrait {
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      margin: 0 auto;
+      border: 5px solid var(--gold);
+      box-shadow: var(--shadow);
+      background-color: #11478a;
+      background-image: url('https://upload.wikimedia.org/wikipedia/commons/thumb/6/6c/Commodore_Grace_M._Hopper%2C_USN_%28covered%29.jpg/330px-Commodore_Grace_M._Hopper%2C_USN_%28covered%29.jpg');
+      background-size: cover;
+      background-position: center;
+    }
+
+    /* ============================================================
+       4. SHARED SECTION WRAPPER
+       Background colour #2 (cream) — used for Biography and
+       Timeline sections.
+    ============================================================ */
+    section {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 3.5rem 2rem;
+    }
+
+    section h2 {
+      font-size: 1.8rem;
+      color: var(--navy);
+      margin-bottom: 1.5rem;
+      text-align: center;
+    }
+
+    /* ============================================================
+       5. BIOGRAPHY SECTION
+       3-4 paragraphs of original written content, as required.
+    ============================================================ */
+    .bio p {
+      margin-bottom: 1.1rem;
+      font-size: 1.02rem;
+      color: var(--text-dark);
+    }
+
+    /* ============================================================
+       6. TIMELINE / ACHIEVEMENTS SECTION
+       Styled as vertical cards rather than a plain <ol> list,
+       for a more polished, visual presentation.
+    ============================================================ */
+    .timeline {
+      list-style: none;
+    }
+
+    .timeline li {
+      position: relative;
+      padding: 0 0 1.6rem 2rem;
+      border-left: 3px solid var(--gold);
+    }
+
+    .timeline li:last-child {
+      padding-bottom: 0;
+    }
+
+    /* A small gold dot marking each timeline point, positioned
+       to sit exactly on the vertical line. */
+    .timeline li::before {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: 4px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background-color: var(--gold);
+      border: 2px solid var(--cream);
+    }
+
+    .timeline .year {
+      font-weight: 700;
+      color: var(--navy);
+      display: block;
+      margin-bottom: 0.2rem;
+    }
+
+    .timeline .detail {
+      color: var(--text-muted);
+      font-size: 0.98rem;
+    }
+
+    /* ============================================================
+       7. QUOTE BLOCK
+       Background colour #1 reused (navy) to visually "bookend"
+       the page and make the quote feel like a standout moment,
+       styled distinctly from body copy as required.
+    ============================================================ */
+    .quote-section {
+      background-color: var(--navy);
+      color: white;
+      text-align: center;
+      padding: 3.5rem 2rem;
+      max-width: none;
+    }
+
+    .quote-section blockquote {
+      font-family: Georgia, serif;
+      font-size: 1.5rem;
+      font-style: italic;
+      max-width: 640px;
+      margin: 0 auto 1rem auto;
+      line-height: 1.5;
+    }
+
+    .quote-section blockquote::before,
+    .quote-section blockquote::after {
+      color: var(--gold);
+      font-size: 1.8rem;
+    }
+
+    .quote-section cite {
+      display: block;
+      color: var(--gold);
+      font-style: normal;
+      font-weight: 600;
+    }
+
+    /* ============================================================
+       8. FOOTER
+    ============================================================ */
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      background-color: var(--navy-light);
+      color: #9aa7bb;
+      font-size: 0.85rem;
+    }
+
+    /* ============================================================
+       9. RESPONSIVENESS
+       Below 600px, shrink the portrait and headline sizes so
+       the page still feels balanced on small phone screens.
+    ============================================================ */
+    @media (max-width: 600px) {
+      .hero h1 {
+        font-size: 2rem;
+      }
+
+      .portrait {
+        width: 160px;
+        height: 160px;
+      }
+
+      .quote-section blockquote {
+        font-size: 1.2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+    <!-- ===== HERO SECTION (title, tagline, prominent image) ===== -->
+  <header class="hero">
+    <h1>Grace Hopper</h1>
+    <p class="tagline">"Amazing Grace" — Pioneer of Computer Programming</p>
+    <div class="portrait" role="img" aria-label="Portrait of Grace Hopper"></div>
+  </header>
+
+  <!-- ===== BIOGRAPHY SECTION (background colour #2: cream) ===== -->
+  <section class="bio">
+    <h2>Her Story</h2>
+    <p>
+      Grace Brewster Murray Hopper (1906–1992) was an American computer
+      scientist and United States Navy Rear Admiral, best known for her
+      pioneering work on early computers and for popularizing the idea
+      that programming languages could be written in terms closer to
+      human language rather than raw machine code.
+    </p>
+    <p>
+      In 1952, Hopper developed the first compiler for a computer
+      programming language — a tool that translates human-readable
+      instructions into machine code. This idea directly influenced
+      the development of COBOL, one of the earliest high-level
+      programming languages, which she helped design and popularize
+      throughout the 1950s and 60s.
+    </p>
+    <p>
+      Beyond her technical achievements, Hopper is often credited with
+      popularizing the term "debugging" after her team traced a computer
+      malfunction to an actual moth trapped in a relay of the Harvard
+      Mark II computer in 1947 — a story that has since become part of
+      computing folklore.
+    </p>
+    <p>
+      Hopper continued to serve in the Navy well into her 70s and
+      remained an advocate for accessible, standardized programming
+      languages throughout her life. Her legacy lives on through the
+      annual Grace Hopper Celebration, the largest gathering of women
+      technologists in the world.
+    </p>
+  </section>
+
+  <!-- ===== TIMELINE / KEY ACHIEVEMENTS (background colour #2: cream) ===== -->
+  <section class="timeline-section">
+    <h2>Key Achievements</h2>
+    <ul class="timeline">
+      <li>
+        <span class="year">1934</span>
+        <span class="detail">Earned a Ph.D. in mathematics from Yale University.</span>
+      </li>
+      <li>
+        <span class="year">1944</span>
+        <span class="detail">Joined the U.S. Navy Reserve and began working on the Harvard Mark I computer.</span>
+      </li>
+      <li>
+        <span class="year">1952</span>
+        <span class="detail">Developed the first compiler, the A-0 System, transforming how software could be written.</span>
+      </li>
+      <li>
+        <span class="year">1959</span>
+        <span class="detail">Played a key role in the design and development of COBOL, one of the first high-level programming languages.</span>
+      </li>
+      <li>
+        <span class="year">1991</span>
+        <span class="detail">Awarded the National Medal of Technology, becoming the first woman to receive it individually.</span>
+      </li>
+    </ul>
+  </section>
+
+  <!-- ===== QUOTE BLOCK (background colour #1: navy, styled distinctly) ===== -->
+  <section class="quote-section">
+    <blockquote>
+      The most dangerous phrase in the language is, "We've always done it this way."
+    </blockquote>
+    <cite>— Grace Hopper</cite>
+  </section>
+
+  <footer>
+    Tribute page created by Stephen Swanzy &middot; Oasis Infobyte SIP Internship
+  </footer>
+
+</body>
+</html>

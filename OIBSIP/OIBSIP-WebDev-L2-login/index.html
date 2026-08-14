@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  LEVEL 2 · TASK 4 · LOGIN AUTHENTICATION SYSTEM
+  ============================================================
+  Author: Stephen Swanzy
+  Track: Web Development & Designing (Level 2 — bonus)
+  Tech Stack: Front-end only — HTML5, CSS3, JavaScript (Vanilla)
+              using localStorage + sessionStorage (Approach A
+              from the task card).
+
+  HOW THE WHOLE SYSTEM WORKS (read this before the code):
+
+  This is a SINGLE HTML file that behaves like a 3-page app
+  (Register, Login, Dashboard) by showing/hiding different
+  <div> "views" with JavaScript — instead of navigating to
+  separate .html files. This keeps everything in one place
+  and is a common technique for small front-end-only apps.
+
+  DATA STORAGE:
+  - localStorage holds the list of REGISTERED USERS
+    permanently (until manually cleared) — key: "swanzy_users"
+  - sessionStorage holds who is CURRENTLY LOGGED IN for this
+    browser tab only — key: "swanzy_session". Using
+    sessionStorage (not localStorage) for the session means
+    closing the tab automatically logs the user out, which is
+    a reasonable default for a login demo.
+
+  PASSWORD SECURITY:
+  Passwords are never stored as plain text. Before saving,
+  we run each password through the browser's built-in SHA-256
+  hashing function (part of the Web Crypto API — no external
+  library needed). Hashing is a one-way transformation: you
+  can turn a password INTO a hash, but you can't reverse a
+  hash back into the original password. To check a login
+  attempt, we hash whatever was typed and compare the two
+  hashes — we never compare or store the real password itself.
+  ============================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login System | Stephen Swanzy</title>
+
+  <style>
+    /* ============================================================
+       1. RESET
+    ============================================================ */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    /* ============================================================
+       2. DESIGN TOKENS
+    ============================================================ */
+    :root {
+      --dark: #14161d;
+      --primary: #3a86ff;
+      --primary-2: #8338ec;
+      --success: #2a9d8f;
+      --success-bg: #e6f7f5;
+      --danger: #e63946;
+      --danger-bg: #fdecee;
+      --gold: #ffb703;
+      --light-bg: #eef2f7;
+      --card-bg: #ffffff;
+      --text-muted: #5b5f6b;
+      --radius: 16px;
+      --shadow: 0 20px 45px rgba(20, 22, 29, 0.16);
+    }
+
+    body {
+      font-family: 'Poppins', 'Segoe UI', Arial, sans-serif;
+      /* A richer, layered gradient (blue → violet → soft gold)
+         instead of a flat grey — sets a more vibrant, polished
+         tone the moment the page loads. */
+      background: radial-gradient(circle at top left, #e7efff 0%, #f1e9ff 40%, #fff7e6 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    /* ============================================================
+       3. AUTH CARD (shared by Register + Login views)
+    ============================================================ */
+    .auth-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 2.6rem 2.4rem;
+      width: 100%;
+      max-width: 400px;
+      position: relative;
+      overflow: hidden; /* keeps the top bar inside the rounded corners */
+      animation: fadeSlideIn 0.35s ease;
+    }
+
+    /* A colourful gradient strip across the top of every card —
+    a small branding touch reused from the other tasks so the
+       whole portfolio feels visually consistent. */
+    .auth-card::before,
+    .dashboard-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: linear-gradient(90deg, var(--primary), var(--primary-2), var(--gold));
+    }
+
+    /* Small fade + slide animation played whenever a view becomes
+       visible, so switching between Register/Login/Dashboard
+       feels smooth instead of an abrupt jump-cut. */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Circular icon badge above the heading — a lock for auth
+       screens, a wave for the dashboard — purely decorative but
+       makes each card feel more like a designed product screen. */
+    .icon-badge {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      font-size: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1rem auto;
+    }
+
+    .auth-card h1 {
+      font-size: 1.5rem;
+      text-align: center;
+      margin-bottom: 0.3rem;
+    }
+
+    .auth-card .subtitle {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1.6rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+      margin-top: 1rem;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 0.75rem 0.9rem;
+      border: 1.5px solid #dde1e8;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: inherit;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(58, 134, 255, 0.15);
+    }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+    }
+
+    button.primary-btn {
+      width: 100%;
+      margin-top: 1.6rem;
+      padding: 0.85rem;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .switch-link {
+      text-align: center;
+      margin-top: 1.2rem;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .switch-link a {
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    /* Error / success message boxes, shared style across both
+       Register and Login forms. */
+    .message {
+      margin-top: 1rem;
+      padding: 0.7rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    .message.error {
+      background-color: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #f7c6cb;
+    }
+
+    .message.success {
+      background-color: #e6f7f5;
+      color: var(--success);
+      border: 1px solid #b7e4dd;
+    }
+
+    /* Wraps a password input so a "show/hide" eye icon button
+       can sit inside it, positioned absolutely on the right. */
+    .password-wrap {
+      position: relative;
+    }
+
+    .password-wrap input {
+      padding-right: 2.6rem; /* leaves room so text doesn't run under the icon */
+    }
+
+    .toggle-password {
+      position: absolute;
+      right: 0.7rem;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1rem;
+      color: var(--text-muted);
+    }
+
+    /* ============================================================
+
+    4. DASHBOARD (PROTECTED PAGE) VIEW
+    ============================================================ */
+    .dashboard-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 2.8rem 2.4rem;
+      width: 100%;
+      max-width: 480px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      animation: fadeSlideIn 0.35s ease;
+    }
+
+    .dashboard-card h1 {
+      font-size: 1.6rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .dashboard-card p {
+      color: var(--text-muted);
+      margin-bottom: 1.8rem;
+    }
+
+    /* A little success-tinted panel confirming the secure session,
+       giving the dashboard more visual substance than plain text. */
+    .session-badge {
+      display: inline-block;
+      background-color: var(--success-bg);
+      color: var(--success);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.4rem 0.9rem;
+      border-radius: 20px;
+      margin-bottom: 1.6rem;
+    }
+
+    button.logout-btn {
+      background-color: var(--danger);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.8rem 1.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.1s ease;
+    }
+
+    button.logout-btn:hover {
+      background-color: #d62839;
+    }
+
+    button.logout-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ============================================================
+       5. VIEW SWITCHING
+       Only one of these three views is visible at any time.
+       JavaScript toggles this by adding/removing the "hidden"
+       class, rather than navigating to separate HTML files.
+    ============================================================ */
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================================================
+       VIEW 1: REGISTER
+  ============================================================ -->
+  <div class="auth-card" id="registerView">
+    <div class="icon-badge">🔐</div>
+    <h1>Create an Account</h1>
+    <p class="subtitle">Register to access your dashboard</p>
+
+    <form id="registerForm">
+      <label for="regUsername">Username or Email</label>
+      <input type="text" id="regUsername" autocomplete="username">
+
+      <label for="regPassword">Password</label>
+      <div class="password-wrap">
+        <input type="password" id="regPassword" autocomplete="new-password">
+        <button type="button" class="toggle-password" data-target="regPassword">👁️</button>
+      </div>
+      <p class="hint">Minimum 8 characters, must include at least 1 number.</p>
+
+      <button type="submit" class="primary-btn">Register</button>
+    </form>
+
+    <div class="message error" id="registerError"></div>
+    <div class="message success" id="registerSuccess"></div>
+
+    <p class="switch-link">Already have an account? <a id="goToLogin">Log in</a></p>
+  </div>
+
+  <!-- ============================================================
+       VIEW 2: LOGIN
+  ============================================================ -->
+  <div class="auth-card hidden" id="loginView">
+    <div class="icon-badge">👋</div>
+    <h1>Welcome Back</h1>
+    <p class="subtitle">Log in to continue</p>
+
+    <form id="loginForm">
+      <label for="loginUsername">Username or Email</label>
+      <input type="text" id="loginUsername" autocomplete="username">
+
+      <label for="loginPassword">Password</label>
+      <div class="password-wrap">
+        <input type="password" id="loginPassword" autocomplete="current-password">
+        <button type="button" class="toggle-password" data-target="loginPassword">👁️</button>
+      </div>
+
+      <button type="submit" class="primary-btn">Login</button>
+    </form>
+
+    <div class="message error" id="loginError"></div>
+
+    <p class="switch-link">Don't have an account? <a id="goToRegister">Register</a></p>
+  </div>
+  
+  <!-- ============================================================
+       VIEW 3: DASHBOARD (PROTECTED)
+  ============================================================ -->
+  <div class="dashboard-card hidden" id="dashboardView">
+    <div class="icon-badge">✅</div>
+    <h1>Welcome, <span id="dashboardUsername"></span></h1>
+    <p>You're securely logged in. This page is only visible while you have an active session.</p>
+    <div class="session-badge">🟢 Active Session</div>
+    <br>
+    <button class="logout-btn" id="logoutBtn">Logout</button>
+  </div>
+
+  <script>
+    /* ============================================================
+       STEP 1 — CACHE ELEMENT REFERENCES
+    ============================================================ */
+    const registerView   = document.getElementById('registerView');
+    const loginView      = document.getElementById('loginView');
+    const dashboardView  = document.getElementById('dashboardView');
+
+    const registerForm    = document.getElementById('registerForm');
+    const regUsername     = document.getElementById('regUsername');
+    const regPassword     = document.getElementById('regPassword');
+    const registerError   = document.getElementById('registerError');
+    const registerSuccess = document.getElementById('registerSuccess');
+
+    const loginForm     = document.getElementById('loginForm');
+    const loginUsername = document.getElementById('loginUsername');
+    const loginPassword = document.getElementById('loginPassword');
+    const loginError    = document.getElementById('loginError');
+
+    const dashboardUsername = document.getElementById('dashboardUsername');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    const goToLogin = document.getElementById('goToLogin');
+    const goToRegister = document.getElementById('goToRegister');
+
+    const USERS_KEY = 'swanzy_users';
+    const SESSION_KEY = 'swanzy_session';
+
+    /* ============================================================
+       STEP 2 — VIEW SWITCHING HELPERS
+       Only one view is ever shown at a time.
+    ============================================================ */
+    function showView(view) {
+      [registerView, loginView, dashboardView].forEach(function (v) {
+        v.classList.add('hidden');
+      });
+      view.classList.remove('hidden');
+    }
+
+    goToLogin.addEventListener('click', function () { showView(loginView); });
+    goToRegister.addEventListener('click', function () { showView(registerView); });
+
+    /* ============================================================
+       STEP 2b — PASSWORD SHOW/HIDE TOGGLE
+       Purely a UX nicety: clicking the eye icon switches the
+       linked input between type="password" (dots) and
+       type="text" (visible), so users can double-check what
+       they typed before submitting.
+    ============================================================ */
+    document.querySelectorAll('.toggle-password').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const target = document.getElementById(btn.dataset.target);
+        const isHidden = target.type === 'password';
+        target.type = isHidden ? 'text' : 'password';
+        btn.textContent = isHidden ? '🙈' : '👁️';
+      });
+    });
+
+    /* ============================================================
+       STEP 3 — PASSWORD HASHING (Web Crypto API)
+       This uses the browser's built-in SubtleCrypto.digest()
+       function to turn a password into a SHA-256 hash — a long,
+       fixed-length string that cannot be reversed back into the
+       original password. Two identical inputs always produce
+       the identical hash, which is what lets us check a login
+       without ever storing or comparing the real password.
+    ============================================================ */
+    async function hashPassword(password) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(password);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);   
+      // Convert the raw hash bytes into a readable hex string
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    }
+
+    /* ============================================================
+       STEP 4 — USER STORAGE HELPERS
+    ============================================================ */
+    function getUsers() {
+      const saved = localStorage.getItem(USERS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    }
+
+    function saveUsers(users) {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    }
+
+    /* ============================================================
+       STEP 5 — REGISTRATION LOGIC
+    ============================================================ */
+    registerForm.addEventListener('submit', async function (event) {
+      event.preventDefault(); // stops the form from reloading the page
+      registerError.style.display = 'none';
+      registerSuccess.style.display = 'none';
+
+      const username = regUsername.value.trim();
+      const password = regPassword.value;
+
+      /* --- VALIDATION 1: empty fields --- */
+      if (username === '' || password === '') {
+        registerError.textContent = '⚠️ Please fill in both fields.';
+        registerError.style.display = 'block';
+        return;
+      }
+
+      /* --- VALIDATION 2: password rules ---
+         Minimum 8 characters AND at least 1 digit, as required. */
+      const hasMinLength = password.length >= 8;
+      const hasNumber = /\d/.test(password);
+
+      if (!hasMinLength || !hasNumber) {
+        registerError.textContent = '⚠️ Password must be at least 8 characters and include at least 1 number.';
+        registerError.style.display = 'block';
+        return;
+      }
+
+      const users = getUsers();
+
+      /* --- VALIDATION 3: duplicate username/email check --- */
+      const alreadyExists = users.some(function (u) {
+        return u.username.toLowerCase() === username.toLowerCase();
+      });
+
+      if (alreadyExists) {
+        registerError.textContent = '⚠️ An account with that username/email already exists.';
+        registerError.style.display = 'block';
+        return;
+      }
+
+      /* --- Save the new user with a HASHED password, never
+         the plain-text password itself. --- */
+      const passwordHash = await hashPassword(password);
+      users.push({ username: username, passwordHash: passwordHash });
+      saveUsers(users);
+
+      registerSuccess.textContent = '✅ Account created! You can now log in.';
+      registerSuccess.style.display = 'block';
+      registerForm.reset();
+
+      // After a short pause, send them to the login view automatically
+      setTimeout(function () { showView(loginView); }, 1200);
+    });
+
+    /* ============================================================
+       STEP 6 — LOGIN LOGIC
+    ============================================================ */
+    loginForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      loginError.style.display = 'none';
+
+      const username = loginUsername.value.trim();
+      const password = loginPassword.value;
+
+      if (username === '' || password === '') {
+        loginError.textContent = '⚠️ Please fill in both fields.';
+        loginError.style.display = 'block';
+        return;
+      }
+
+      const users = getUsers();
+      const matchedUser = users.find(function (u) {
+        return u.username.toLowerCase() === username.toLowerCase();
+      });
+
+      const enteredHash = await hashPassword(password);
+
+      /* --- CREDENTIAL CHECK ---
+         Intentionally uses ONE generic error message for both
+         "user not found" and "wrong password" cases, so we
+         never reveal to an attacker which part was incorrect —
+         this matches the checklist requirement exactly. */
+      if (!matchedUser || matchedUser.passwordHash !== enteredHash) {
+        loginError.textContent = '⚠️ Incorrect username or password.';
+        loginError.style.display = 'block';
+        return;
+      }
+      // Successful login: store the session (this tab only) and
+      // move to the protected dashboard view.
+      sessionStorage.setItem(SESSION_KEY, matchedUser.username);
+      loginForm.reset();
+      enterDashboard(matchedUser.username);
+    });
+
+    /* ==============================================
+       DASHBOARD VIEW
+    ============================================== */
+    function enterDashboard(username) {
+      sessionStorage.setItem(SESSION_KEY, username);
+      dashboardUsername.textContent = username;
+      showView(dashboardView);
+    }
+
+    logoutBtn.addEventListener('click', function () {
+      sessionStorage.removeItem(SESSION_KEY);
+      showView(loginView);
+    });
+
+    // On page load, restore session if present
+    (function initSession() {
+      const current = sessionStorage.getItem(SESSION_KEY);
+      if (current) {
+        dashboardUsername.textContent = current;
+        showView(dashboardView);
+      } else {
+        showView(registerView);
+      }
+    })();
+  </script>
+</body>
+</html>

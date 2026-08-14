@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  LEVEL 2 · TASK 3 · TO-DO WEB APP
+  ============================================================
+  Author: Stephen Swanzy
+  Track: Web Development & Designing (Level 2 — bonus)
+  Tech Stack: HTML5 + CSS3 + JavaScript (Vanilla)
+
+  HOW THE LOGIC WORKS (read this before the code):
+  We keep ONE array in memory called tasks, where every task
+  is a small object like:
+  
+      { id: 173..., text: "Finish README", completed: false, createdAt: "..." }
+
+  Every time something changes (add, edit, delete, toggle
+  complete), we:
+    1. Update the tasks array
+    2. Save the whole array to localStorage (so it survives a
+       page refresh — this is the "bonus" persistence feature)
+    3. Re-render the two lists (Pending / Completed) from scratch
+       based on the current array
+
+  Re-rendering from scratch every time (instead of trying to
+  surgically update individual list items) is simpler to reason
+  about and avoids the display ever getting out of sync with
+  the actual data.
+  ============================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>To-Do List | Stephen Swanzy</title>
+
+  <style>
+    /* ============================================================
+       1. RESET
+    ============================================================ */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    /* ============================================================
+       2. DESIGN TOKENS
+    ============================================================ */
+    :root {
+      --dark: #14161d;
+      --primary: #3a86ff;
+      --primary-2: #8338ec;
+      --success: #2a9d8f;      /* used for "completed" accents */
+      --danger: #e63946;
+      --danger-hover: #d62839;
+      --light-bg: #eef2f7;
+      --card-bg: #ffffff;
+      --text-muted: #6b6f7a;
+      --radius: 12px;
+      --shadow: 0 10px 30px rgba(20, 22, 29, 0.08);
+    }
+
+    body {
+      font-family: 'Poppins', 'Segoe UI', Arial, sans-serif;
+      background: radial-gradient(circle at top, #eef2ff 0%, var(--light-bg) 70%);
+      color: var(--dark);
+      min-height: 100vh;
+      padding: 3rem 1rem;
+    }
+
+    .app {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    .app h1 {
+      text-align: center;
+      margin-bottom: 0.4rem;
+    }
+
+    .app .subtitle {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 2rem;
+    }
+
+    /* ============================================================
+       3. ADD-TASK FORM
+    ============================================================ */
+    .add-task-row {
+      display: flex;
+      gap: 0.6rem;
+      margin-bottom: 2rem;
+    }
+
+    #taskInput {
+      flex: 1; /* input takes up all remaining space next to the button */
+      padding: 0.8rem 1rem;
+      border: 1.5px solid #dde1e8;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: inherit;
+    }
+
+    #taskInput:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(58, 134, 255, 0.15);
+    }
+
+    #addTaskBtn {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.8rem 1.4rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #addTaskBtn:hover {
+      filter: brightness(1.08);
+    }
+
+    /* ============================================================
+       4. LIST SECTIONS (Pending + Completed)
+    ============================================================ */
+    .list-section {
+      margin-bottom: 2rem;
+    }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.8rem;
+    }
+
+    .list-header h2 {
+      font-size: 1.1rem;
+    }
+    /* Small pill showing the count, e.g. "3 pending" */
+    .count-badge {
+      background-color: var(--light-bg);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.25rem 0.7rem;
+      border-radius: 20px;
+    }
+
+    ul.task-list {
+      list-style: none;
+    }
+
+    /* ============================================================
+       5. INDIVIDUAL TASK ITEM
+    ============================================================ */
+    .task-item {
+      background-color: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 0.9rem 1rem;
+      margin-bottom: 0.7rem;
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+
+    .task-item .checkbox {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--primary);
+      cursor: pointer;
+      flex-shrink: 0; /* prevents the circle from being squeezed by long text */
+    }
+
+    /* Filled circle style when a task IS completed */
+    .task-item.completed .checkbox {
+      background-color: var(--success);
+      border-color: var(--success);
+    }
+
+    .task-item .task-text-wrap {
+      flex: 1;
+      min-width: 0; /* allows text truncation/wrapping inside a flex item */
+    }
+
+    .task-item .task-text {
+      font-size: 0.98rem;
+      word-break: break-word;
+    }
+
+    /* Strikethrough styling for completed tasks, as required */
+    .task-item.completed .task-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .task-item .timestamp {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+    }
+
+    .task-item .actions {
+      display: flex;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    .task-item .actions button {
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-size: 0.95rem;
+      padding: 0.3rem 0.5rem;
+      border-radius: 6px;
+      transition: background-color 0.15s ease;
+    }
+
+    .task-item .actions button:hover {
+      background-color: var(--light-bg);
+    }
+
+    .task-item .edit-btn {
+      color: var(--primary);
+    }
+
+    .task-item .delete-btn {
+      color: var(--danger);
+    }
+
+    /* Editable inline text field — hidden by default, shown only
+       when a task is in "edit mode." */
+    .task-item .edit-input {
+      width: 100%;
+      padding: 0.4rem 0.6rem;
+      border: 1.5px solid var(--primary);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.98rem;
+    }
+
+    /* ============================================================
+       6. EMPTY STATE MESSAGE
+       Shown instead of the list when there are zero tasks in
+       that category — friendlier than a blank gap.
+    ============================================================ */
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      padding: 1.2rem;
+      background-color: var(--card-bg);
+      border-radius: var(--radius);
+      border: 1px dashed #d5d9e0;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app">
+    <h1>📝 My To-Do List</h1>
+    <p class="subtitle">Stay on top of your daily tasks</p>
+
+    <!-- ===== ADD TASK FORM ===== -->
+    <div class="add-task-row">
+      <input type="text" id="taskInput" placeholder="What do you need to do?">
+      <button id="addTaskBtn">Add Task</button>
+    </div>
+
+    <!-- ===== PENDING TASKS ===== -->
+    <div class="list-section">
+      <div class="list-header">
+        <h2>Pending</h2>
+        <span class="count-badge" id="pendingCount">0 pending</span>
+      </div>
+      <ul class="task-list" id="pendingList"></ul>
+    </div>
+
+    <!-- ===== COMPLETED TASKS ===== -->
+    <div class="list-section">
+      <div class="list-header">
+        <h2>Completed</h2>
+        <span class="count-badge" id="completedCount">0 completed</span>
+      </div>
+      <ul class="task-list" id="completedList"></ul>
+    </div>
+  </div>
+  <script>
+    /* ============================================================
+       STEP 1 — CACHE ELEMENT REFERENCES
+    ============================================================ */
+    const taskInput      = document.getElementById('taskInput');
+    const addTaskBtn     = document.getElementById('addTaskBtn');
+    const pendingList    = document.getElementById('pendingList');
+    const completedList  = document.getElementById('completedList');
+    const pendingCount   = document.getElementById('pendingCount');
+    const completedCount = document.getElementById('completedCount');
+
+    const STORAGE_KEY = 'swanzycode_todo_tasks';
+
+    /* ============================================================
+       STEP 2 — LOAD EXISTING TASKS FROM localStorage
+       This is what makes tasks "persist across page refreshes"
+       (the bonus requirement). localStorage only stores strings,
+       so we save/load using JSON.stringify / JSON.parse to
+       convert our array of task objects to and from text.
+    ============================================================ */
+    function loadTasks() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    }
+
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    let tasks = loadTasks(); // the single source of truth for all task data
+
+    /* ============================================================
+       STEP 3 — RENDER FUNCTION
+       Wipes and rebuilds both lists from the tasks array every
+       time something changes. Simple and always accurate, even
+       though it's slightly less "efficient" than patching
+       individual DOM elements — for a to-do list of reasonable
+       size, this tradeoff is a non-issue and much easier to
+       reason about.
+    ============================================================ */
+    function render() {
+      const pending = tasks.filter(function (t) { return !t.completed; });
+      const completed = tasks.filter(function (t) { return t.completed; });
+
+      pendingCount.textContent = pending.length + ' pending';
+      completedCount.textContent = completed.length + ' completed';
+
+      pendingList.innerHTML = pending.length
+        ? pending.map(renderTaskItem).join('')
+        : '<li class="empty-state">No pending tasks — you\'re all caught up! 🎉</li>';
+
+      completedList.innerHTML = completed.length
+        ? completed.map(renderTaskItem).join('')
+        : '<li class="empty-state">No completed tasks yet.</li>';
+
+      attachRowEventListeners();
+    }
+
+    // Builds the HTML string for a single task row.
+    function renderTaskItem(task) {
+      const completedClass = task.completed ? 'completed' : '';
+      return `
+        <li class="task-item ${completedClass}" data-id="${task.id}">
+          <div class="checkbox" data-action="toggle"></div>
+          <div class="task-text-wrap">
+            <div class="task-text">${escapeHtml(task.text)}</div>
+            <div class="timestamp">Added ${task.createdAt}</div>
+          </div>
+          <div class="actions">
+            <button class="edit-btn" data-action="edit">✏️</button>
+            <button class="delete-btn" data-action="delete">🗑️</button>
+          </div>
+        </li>
+      `;
+    }
+
+    // Basic protection so typed task text can't break the page's
+    // HTML structure (e.g. if someone types "<b>" as a task name).
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    /* ============================================================
+       STEP 4 — TASK ACTIONS
+    ============================================================ */
+    function addTask() {
+      const text = taskInput.value.trim();
+      if (text === '') return; // ignore empty submissions
+
+      tasks.push({
+        id: Date.now(), // simple unique ID based on current timestamp
+        text: text,
+        completed: false,
+        createdAt: new Date().toLocaleString() // human-readable timestamp
+      });
+      taskInput.value = '';
+      saveTasks();
+      render();
+    }
+
+    function toggleComplete(id) {
+      const task = tasks.find(function (t) { return t.id === id; });
+      if (task) task.completed = !task.completed;
+      saveTasks();
+      render();
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter(function (t) { return t.id !== id; });
+      saveTasks();
+      render();
+    }
+
+    // Turns a task row into an inline text input so its text can
+    // be edited directly in place, instead of opening a separate
+    // popup or page.
+    function editTask(id, rowElement) {
+      const task = tasks.find(function (t) { return t.id === id; });
+      if (!task) return;
+
+      const textWrap = rowElement.querySelector('.task-text-wrap');
+      textWrap.innerHTML = `
+        <input type="text" class="edit-input" value="${escapeHtml(task.text)}">
+      `;
+
+      const input = textWrap.querySelector('.edit-input');
+      input.focus();
+
+      // Save the edit when the user clicks away (blur) or presses Enter
+      function saveEdit() {
+        const newText = input.value.trim();
+        if (newText !== '') {
+          task.text = newText;
+          saveTasks();
+        }
+        render();
+      }
+
+      input.addEventListener('blur', saveEdit);
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') input.blur(); // triggers saveEdit via the blur event above
+      });
+    }
+
+    /* ============================================================
+       STEP 5 — EVENT WIRING
+    ============================================================ */
+
+    // Adding a task: button click OR pressing Enter in the input field
+    addTaskBtn.addEventListener('click', addTask);
+    taskInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') addTask();
+    });
+
+    // Since task rows are rebuilt every render(), we re-attach
+    // their click listeners each time rather than relying on
+    // listeners set up only once on page load.
+    function attachRowEventListeners() {
+      document.querySelectorAll('.task-item').forEach(function (row) {
+        const id = Number(row.dataset.id);
+
+        const checkbox = row.querySelector('[data-action="toggle"]');
+        if (checkbox) {
+          checkbox.addEventListener('click', function () { toggleComplete(id); });
+        }
+
+        const editBtn = row.querySelector('[data-action="edit"]');
+        if (editBtn) {
+          editBtn.addEventListener('click', function () { editTask(id, row); });
+        }
+
+        const deleteBtn = row.querySelector('[data-action="delete"]');
+        if (deleteBtn) {
+          deleteBtn.addEventListener('click', function () { deleteTask(id); });
+        }
+      });
+    }
+
+    // Initial render when the page first loads (shows any tasks
+    // that were saved from a previous session via localStorage)
+    render();
+  </script>
+
+</body>
+</html>
